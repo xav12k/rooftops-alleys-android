@@ -1,0 +1,14 @@
+*.nsp
+*.xci
+*.nca
+*.nso
+*.keys
+prod.keys
+title.keys
+*.apk
+*.aab
+*.obb
+exefs/
+romfs/
+keys/
+dumps/
