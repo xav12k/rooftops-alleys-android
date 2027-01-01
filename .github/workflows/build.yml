@@ -1,0 +1,70 @@
+# Every push to main: an unlocked test build (a pre-release, which the app's update check does not offer).
+# "Run workflow" with release on: the same build as a full release "v<version>", which every installed app offers as an update.
+# Both are signed with this game's one permanent key, kept as the repository secrets WD_KEYSTORE_B64 and WD_KEYSTORE_PASSWORD.
+name: Build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish as a release: players' apps offer it as an update"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/audit_clean_tree.py
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
+      - uses: actions/cache@v4
+        with:
+          path: |
+            work/cargo
+            jit/target
+            third_party
+            build
+          key: deps-${{ hashFiles('jit/**', 'gfx/dxvk/**', 'tools/fetch_deps.sh', 'tools/build_dxvk.sh', 'docker/**') }}
+      - name: Signing key
+        env:
+          KEY_B64: ${{ secrets.WD_KEYSTORE_B64 }}
+          KEY_PASS: ${{ secrets.WD_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEY_B64" ] && [ -n "$KEY_PASS" ]; then
+            mkdir -p work && printf '%s' "$KEY_B64" | tr -d ' \r\n' | base64 -d > work/rooftops.p12
+            PASS=$(printf '%s' "$KEY_PASS" | tr -d '\r\n'); echo "::add-mask::$PASS"
+            { echo "WD_KEYSTORE=/w/work/rooftops.p12"; echo "WD_KEYSTORE_PASSWORD=$PASS"; echo "WD_KEY_PASSWORD=$PASS"; echo "WD_KEY_ALIAS=rooftops"; echo "SIGNED=1"; } >> "$GITHUB_ENV"
+            echo "permanent key: yes"
+          else
+            echo "SIGNED=0" >> "$GITHUB_ENV"
+            echo "::warning::No permanent signing key (secrets WD_KEYSTORE_B64 and WD_KEYSTORE_PASSWORD): this APK cannot update an installed one."
+          fi
+      - name: Build
+        run: |
+          chmod +x build.sh tools/*.sh
+          ./build.sh --lazy
+          rm -f work/rooftops.p12
+      - name: Store
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          APK=$(ls out/RooftopsAndroid-Lazy-*.apk | head -n 1)
+          VER=$(grep -o 'versionName = "[^"]*"' android/app/build.gradle.kts | cut -d'"' -f2)
+          cp "$APK" "RooftopsAndroid-$VER.apk"; sha256sum "RooftopsAndroid-$VER.apk" > SHA256.txt
+          if [ "$RELEASE" = "true" ]; then
+            [ "$SIGNED" = "1" ] || { echo "::error::A release needs the permanent signing key, or installed apps cannot update to it."; exit 1; }
+            if gh release view "v$VER" >/dev/null 2>&1; then echo "::error::v$VER is already released: raise versionName first."; exit 1; fi
+            awk -v v="## v$VER" '$0==v{f=1;next} /^## /{if(f)exit} f' CHANGELOG.md > notes.txt
+            [ -s notes.txt ] || echo "Rooftops & Alleys Android port $VER" > notes.txt
+            gh release create "v$VER" "RooftopsAndroid-$VER.apk" SHA256.txt --target "$GITHUB_SHA" --latest --title "Rooftops & Alleys Android $VER" --notes-file notes.txt
+          else
+            if [ "$SIGNED" = "1" ]; then N="Test build of $VER, not a release: installed apps are not told about it. It can be installed over the last release."
+            else N="Test build of $VER, signed with a throw-away key: it cannot be installed over another version. Take the newest release (v...) instead."; fi
+            gh release create "build-${{ github.run_number }}" "RooftopsAndroid-$VER.apk" SHA256.txt --prerelease --target "$GITHUB_SHA" --title "Test build ${{ github.run_number }} ($VER)" --notes "$N"
+          fi
