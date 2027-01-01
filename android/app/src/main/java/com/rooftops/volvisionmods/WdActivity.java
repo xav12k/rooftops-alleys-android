@@ -168,7 +168,7 @@ public class WdActivity extends SDLActivity {
              * takes the answers from one picture earlier, as Unreal does on phones. */
             /* (3 from 60 to 120: there the made pictures sit between the game's on the chip, the answers come later, and 0.3.4 waited
              * up to a quarter of the time for them.) */
-            "r.NumBufferedOcclusionQueries=" + (made && fps == 60 ? 3 : 2),
+            "r.NumBufferedOcclusionQueries=" + (made ? 3 : 2),   /* Rooftops 0.1.1 with 30 -> 60: 1900 waits for these answers in 30 s */
             "r.NIS.Enable=" + (high ? 1 : 0), "r.NIS.Upscaling=" + (high ? 1 : 0), "r.Upscale.Quality=3",
             /* The glow around lights is a Fourier transform here, 2 to 3 ms of every picture: at half the size nobody sees it. */
             "r.Bloom.ScreenPercentage=" + (high ? 50 : 25), "r.TranslucencyLightingVolumeDim=" + (high ? 64 : 32),
@@ -178,13 +178,19 @@ public class WdActivity extends SDLActivity {
             "r.DistanceFieldAO=0", "r.DistanceFieldShadowing=0", "r.SSR.Quality=" + (high ? 1 : 0),
             "r.AmbientOcclusionLevels=" + (low ? 0 : 1), "r.BloomQuality=" + (low ? 1 : 3),
             "r.ShadowQuality=" + (low ? 0 : high ? 3 : 2), "r.Shadow.MaxResolution=" + (high ? 2048 : 1024),
-            "r.Shadow.MaxCSMResolution=" + (high ? 2048 : 1024), "r.Shadow.CSM.MaxCascades=" + (low ? 1 : high ? 3 : made ? 1 : 2),
+            /* Rooftops & Alleys 0.1.1 on High: the sun's shadow map was 6144x2048 (3 of 2048), 6.5 ms of a 33 ms picture, the biggest
+             * step of all. 3 of 1536 keep the same reach with 44 % fewer pixels; Balanced has 2 of 1024 (1 with frame generation). */
+            "r.Shadow.MaxCSMResolution=" + (high ? 1536 : 1024), "r.Shadow.CSM.MaxCascades=" + (low ? 1 : high ? 3 : made ? 1 : 2),
             "r.ViewDistanceScale=" + (low ? "0.5" : high ? "1.0" : "0.7"), "foliage.DensityScale=" + (low ? "0.3" : high ? "0.8" : "0.5"),
             "r.SkeletalMeshLODBias=" + (high ? 0 : 1), "r.MaxAnisotropy=" + (low ? 1 : high ? 4 : 2),
             "r.ContactShadows=0", "r.CapsuleShadows=0", "r.SceneColorFringeQuality=0", "r.LocalExposure=0", "r.EyeAdaptation.MethodOverride=2",
-            "a.URO.Enable=1", "tick.AllowBatchedTicks=1", "r.Shadow.RadiusThreshold=" + (high ? "0.02" : low ? "0.05" : "0.08"),
+            "a.URO.Enable=1", "tick.AllowBatchedTicks=1", "r.Shadow.RadiusThreshold=" + (high ? "0.03" : low ? "0.05" : "0.08"),
             /* shadows took 7 to 9 ms in a crowded street on Balanced (0.2.5's log: 960 objects, 2 million corners) */
-            "r.Shadow.DistanceScale=" + (high ? "1.0" : "0.7"),
+            "r.Shadow.DistanceScale=" + (high ? "0.85" : "0.7"),
+            /* The sound mixer used a quarter to a third of a core in 0.1.1: no head-related 3D filter and no level followers, which
+             * phone speakers and most headphones do not bring out. The echo stays on High. */
+            "au.DisableBinauralSpatialization=1", "au.DisableEnvelopeFollowing=1", "au.DisableStereoSpread=1",
+            "au.DisableReverbSubmix=" + (high ? 0 : 1),
             "r.StaticMeshLODDistanceScale=" + (low ? "2.0" : high ? "1.0" : "1.4"), "r.DetailMode=" + (low ? 0 : high ? 2 : 1),
             "fx.Niagara.QualityLevel=" + (low ? 0 : high ? 2 : 1), "r.ParticleLODBias=" + (low ? 2 : high ? 0 : 1),
             "r.Streaming.PoolSize=" + (low ? 600 : high ? 1200 : 800),

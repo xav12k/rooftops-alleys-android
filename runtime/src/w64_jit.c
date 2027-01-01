@@ -370,14 +370,14 @@ int w64_jit_setup(const char *userdir)
         }
     }
     w64_jit_prepare();
+    boxes_in_groups();                                /* found by its form in any Unreal 5 exe, changed only when there are exactly 2 */
 #if W64_GALVAN_ADDRESSES
-    boxes_in_groups();
     last_font(userdir);
     { void look_start(void); look_start(); }          /* game_look.c */
     { void text_start(void); text_start(); }          /* game_text.c */
 #else
-    (void)boxes_in_groups; (void)last_font;
-    w64_log("[compat] GALVAN's fixed-address patches are off (unlock, look, text, letters, hidden or not, scripts)");
+    (void)last_font;
+    w64_log("[compat] GALVAN's fixed-address patches are off (unlock, look, text, letters, scripts); hidden-or-not by form is on");
 #endif
     uint64_t comp = 0, cached = 0, ahead = 0;
     w64_jit_stats(&comp, &cached);

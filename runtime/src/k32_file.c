@@ -318,6 +318,24 @@ static uint64_t open_file(const char *path, uint32_t access, uint32_t disp, uint
     return w64_handle_new(H_FILE, o);
 }
 
+/* Which settings files (.ini) the game reads and writes, each once: it shows whether our Engine.ini is taken (the [SystemSettings]
+ * the launcher writes for each preset), and where the game keeps its own. */
+static void ini_seen(const char *u, const char *p, uint32_t acc, int ok)
+{
+    size_t n = strlen(u);
+    if (n < 4 || strcasecmp(u + n - 4, ".ini")) return;
+    static char *seen[48];
+    static int k;
+    static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+    pthread_mutex_lock(&mu);
+    int i;
+    for (i = 0; i < k; i++) if (!strcmp(seen[i], u)) break;
+    if (i == k && k < 48) {
+        seen[k++] = strdup(u);
+        w64_log("[ini] the game %s %s: %s (%s)", (acc & 0x40000000u) ? "writes" : "reads", u, ok ? "there" : "not there", p);
+    }
+    pthread_mutex_unlock(&mu);
+}
 static void CreateFileW_(CPU *c)
 {
     char *u = w16_to_utf8(AW(0), -1);
@@ -329,6 +347,7 @@ static void CreateFileW_(CPU *c)
     static int ftrace = -1;
     if (ftrace < 0) ftrace = getenv("W64_FILES") != NULL;
     w64_note_file("open", u, h != INVALID_HANDLE);
+    ini_seen(u, p, AU(1), h != INVALID_HANDLE);
     if (ftrace) w64_log("[file] CreateFileW %s acc %#x disp %u -> %#llx", u, AU(1), AU(4), (unsigned long long)h);
     else if (h == INVALID_HANDLE && w64_trace) w64_log("[file] CreateFileW %s (%s) failed %u", u, p, w64_get_last_error());
     free(u);

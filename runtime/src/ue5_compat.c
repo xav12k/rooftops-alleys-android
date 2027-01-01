@@ -363,6 +363,9 @@ uint64_t w64_data_import(const char *dll, const char *name)
         if (!strcmp(name, "_environ")) return (uint64_t)(uintptr_t)&g_crt_env_ptr;
         return 0;
     }
+    /* OpenColorIO's role name (a const char *), for the plugin that Rooftops & Alleys links: rooftops_compat.c answers its functions.
+     * (0.1.1 had it after the MSVCP test below, so it was never reached.) */
+    if (!strcmp(name, "?ROLE_INTERCHANGE_SCENE@OpenColorIO_v2_3@@3PEBDEB")) { static const char *role = "aces_interchange"; return (uint64_t)(uintptr_t)&role; }
     if (strncasecmp(dll, "MSVCP", 5) != 0) return 0;
     if (!strcmp(name, "?cerr@std@@3V?$basic_ostream@DU?$char_traits@D@std@@@1@A") ||
         !strcmp(name, "?clog@std@@3V?$basic_ostream@DU?$char_traits@D@std@@@1@A")) {
@@ -420,8 +423,6 @@ uint64_t w64_data_import(const char *dll, const char *name)
     if (!strcmp(name, "?id@?$ctype@_W@std@@2V0locale@2@A")) return (uint64_t)(uintptr_t)&g_msvcp_id_ctype_w;
     if (!strcmp(name, "?id@?$collate@D@std@@2V0locale@2@A")) { msvcp_init_locale(); return (uint64_t)(uintptr_t)&g_msvcp_id_collate_c; }
     if (!strcmp(name, "?_Raise_handler@std@@3P6AXAEBVexception@stdext@@@ZEA")) return (uint64_t)(uintptr_t)&g_msvcp_raise_handler;
-    /* OpenColorIO's role name (a const char *), for the plugin that Rooftops & Alleys links: rooftops_compat.c answers its functions */
-    if (!strcmp(name, "?ROLE_INTERCHANGE_SCENE@OpenColorIO_v2_3@@3PEBDEB")) { static const char *role = "aces_interchange"; return (uint64_t)(uintptr_t)&role; }
     /* _Dconst numbers of the C++ library (UNDEFEATED, UE 4.18): 16 bytes each, a double at the start (long double = double on x64) */
     {
         static const uint64_t inf[2] = { 0x7FF0000000000000ull, 0 }, nan_[2] = { 0x7FF8000000000000ull, 0 }, snan[2] = { 0x7FF0000000000001ull, 0 },
