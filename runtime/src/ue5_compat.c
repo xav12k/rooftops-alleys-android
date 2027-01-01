@@ -420,6 +420,8 @@ uint64_t w64_data_import(const char *dll, const char *name)
     if (!strcmp(name, "?id@?$ctype@_W@std@@2V0locale@2@A")) return (uint64_t)(uintptr_t)&g_msvcp_id_ctype_w;
     if (!strcmp(name, "?id@?$collate@D@std@@2V0locale@2@A")) { msvcp_init_locale(); return (uint64_t)(uintptr_t)&g_msvcp_id_collate_c; }
     if (!strcmp(name, "?_Raise_handler@std@@3P6AXAEBVexception@stdext@@@ZEA")) return (uint64_t)(uintptr_t)&g_msvcp_raise_handler;
+    /* OpenColorIO's role name (a const char *), for the plugin that Rooftops & Alleys links: rooftops_compat.c answers its functions */
+    if (!strcmp(name, "?ROLE_INTERCHANGE_SCENE@OpenColorIO_v2_3@@3PEBDEB")) { static const char *role = "aces_interchange"; return (uint64_t)(uintptr_t)&role; }
     /* _Dconst numbers of the C++ library (UNDEFEATED, UE 4.18): 16 bytes each, a double at the start (long double = double on x64) */
     {
         static const uint64_t inf[2] = { 0x7FF0000000000000ull, 0 }, nan_[2] = { 0x7FF8000000000000ull, 0 }, snan[2] = { 0x7FF0000000000001ull, 0 },
@@ -484,29 +486,36 @@ static void msvcp_yarn_assign_(CPU *c)
     }
     RET(self);
 }
-/* Exact MSVC 2010 (MSVCP100.dll) x64 basic_streambuf<char> layout (sizeof == 0x70):
- * +0x00 vtable,   +0x08 _Mylock (8B),
- * +0x10 _Gfirst,  +0x18 _Pfirst,
- * +0x20 _IGfirst, +0x28 _IPfirst, +0x30 _Gnext,   +0x38 _Pnext,
- * +0x40 _IGnext,  +0x48 _IPnext,  +0x50 _Gcount (int), +0x54 _Pcount (int),
- * +0x58 _IGcount (int*), +0x60 _IPcount (int*), +0x68 _Plocale (locale*) */
-#define SB_IGFIRST 0x20
-#define SB_IPFIRST 0x28
-#define SB_IGNEXT  0x40
-#define SB_IPNEXT  0x48
-#define SB_IGCOUNT 0x58
-#define SB_IPCOUNT 0x60
-#define SB_PLOCALE 0x68
+/* MSVCP140 (Visual Studio 2015 and newer) x64 basic_streambuf<char> layout, sizeof == 0x68. The STL of VS 2015+ has no
+ * _Mylock (its _Lock/_Unlock are empty virtual functions), so everything is 8 bytes earlier than in MSVCP100:
+ * +0x00 vtable,
+ * +0x08 _Gfirst,  +0x10 _Pfirst,  +0x18 _IGfirst, +0x20 _IPfirst,
+ * +0x28 _Gnext,   +0x30 _Pnext,   +0x38 _IGnext,  +0x40 _IPnext,
+ * +0x48 _Gcount (int), +0x4C _Pcount (int), +0x50 _IGcount (int*), +0x58 _IPcount (int*), +0x60 _Plocale (locale*)
+ * The game's own inline code (std::stringbuf::overflow, eback(), pptr() ...) reads these places directly, so they must match:
+ * with the MSVCP100 places Rooftops & Alleys 0.1.0 read a null _IGfirst in stringbuf::overflow and stopped 1.8 s after start. */
+#define SB_GFIRST  0x08
+#define SB_PFIRST  0x10
+#define SB_IGFIRST 0x18
+#define SB_IPFIRST 0x20
+#define SB_GNEXT   0x28
+#define SB_PNEXT   0x30
+#define SB_IGNEXT  0x38
+#define SB_IPNEXT  0x40
+#define SB_GCOUNT  0x48
+#define SB_PCOUNT  0x4C
+#define SB_IGCOUNT 0x50
+#define SB_IPCOUNT 0x58
+#define SB_PLOCALE 0x60
 static void sb_init_obj(uint64_t s)
 {
     if (s) {
-        wr64(s + 0x08, 0);
-        wr64(s + 0x10, 0); wr64(s + 0x18, 0);
-        wr64(s + SB_IGFIRST, s + 0x10); wr64(s + SB_IPFIRST, s + 0x18);
-        wr64(s + 0x30, 0); wr64(s + 0x38, 0);
-        wr64(s + SB_IGNEXT,  s + 0x30); wr64(s + SB_IPNEXT,  s + 0x38);
-        wr32(s + 0x50, 0); wr32(s + 0x54, 0);
-        wr64(s + SB_IGCOUNT, s + 0x50); wr64(s + SB_IPCOUNT, s + 0x54);
+        wr64(s + SB_GFIRST, 0); wr64(s + SB_PFIRST, 0);
+        wr64(s + SB_IGFIRST, s + SB_GFIRST); wr64(s + SB_IPFIRST, s + SB_PFIRST);
+        wr64(s + SB_GNEXT, 0); wr64(s + SB_PNEXT, 0);
+        wr64(s + SB_IGNEXT,  s + SB_GNEXT); wr64(s + SB_IPNEXT,  s + SB_PNEXT);
+        wr32(s + SB_GCOUNT, 0); wr32(s + SB_PCOUNT, 0);
+        wr64(s + SB_IGCOUNT, s + SB_GCOUNT); wr64(s + SB_IPCOUNT, s + SB_PCOUNT);
         msvcp_init_locale();
         wr64(s + SB_PLOCALE, (uint64_t)(uintptr_t)g_msvcp_locale_obj);
     }
